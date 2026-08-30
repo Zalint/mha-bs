@@ -5,6 +5,7 @@ import {
   ClipboardList,
   Download,
   FileSpreadsheet,
+  FileText,
   Landmark,
   Package,
   ShieldAlert,
@@ -95,6 +96,9 @@ interface WipeResult {
 
 export function BsExportView() {
   const [downloading, setDownloading] = useState<Scope | null>(null);
+  // Rapport de suivi Word — '' = toutes les années (défaut : jamais vide)
+  const [reportYear, setReportYear] = useState<string>('');
+  const [generatingReport, setGeneratingReport] = useState(false);
   const accessToken = useAuthStore((s) => s.accessToken);
   const user = useAuthStore((s) => s.user);
   const isAdmin = user?.role === 'admin';
@@ -107,8 +111,8 @@ export function BsExportView() {
   const [wipeSecretCode, setWipeSecretCode] = useState('');
   const [wipeResult, setWipeResult] = useState<WipeResult | null>(null);
 
-  const downloadExport = async (scope: Scope): Promise<string | null> => {
-    const url = `${env.apiBaseUrl.replace(/\/$/, '')}/export?scope=${scope}`;
+  /** Fetch binaire authentifié + déclenchement du download navigateur. */
+  const triggerDownload = async (url: string, fallbackName: string): Promise<string> => {
     const res = await fetch(url, {
       method: 'GET',
       headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
@@ -119,8 +123,7 @@ export function BsExportView() {
     }
     const blob = await res.blob();
     const cd = res.headers.get('Content-Disposition') ?? '';
-    const match = cd.match(/filename="([^"]+)"/);
-    const filename = match?.[1] ?? `mha-export-${scope}.xlsx`;
+    const filename = cd.match(/filename="([^"]+)"/)?.[1] ?? fallbackName;
 
     const blobUrl = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -133,6 +136,9 @@ export function BsExportView() {
     return filename;
   };
 
+  const downloadExport = (scope: Scope): Promise<string> =>
+    triggerDownload(`${env.apiBaseUrl.replace(/\/$/, '')}/export?scope=${scope}`, `mha-export-${scope}.xlsx`);
+
   const handleExport = async (scope: Scope): Promise<void> => {
     setDownloading(scope);
     try {
@@ -144,6 +150,26 @@ export function BsExportView() {
       setDownloading(null);
     }
   };
+
+  const handleGenerateReport = async (): Promise<void> => {
+    setGeneratingReport(true);
+    try {
+      const qs = reportYear ? `?annee=${reportYear}` : '';
+      const filename = await triggerDownload(
+        `${env.apiBaseUrl.replace(/\/$/, '')}/export/rapport-suivi${qs}`,
+        'rapport-suivi-mha.docx',
+      );
+      toast.success(`Rapport généré : ${filename}`);
+    } catch (err) {
+      toast.error(err instanceof ApiClientError ? err.message : 'Échec de la génération du rapport');
+    } finally {
+      setGeneratingReport(false);
+    }
+  };
+
+  const currentYear = new Date().getFullYear();
+  const reportYears: number[] = [];
+  for (let y = currentYear; y >= 2024; y--) reportYears.push(y);
 
   const startWipeFlow = async (): Promise<void> => {
     setWipeStep('backup');
@@ -262,6 +288,62 @@ export function BsExportView() {
             </div>
           );
         })}
+      </div>
+
+      {/* Rapport de suivi Word (.docx) */}
+      <div className="mt-8 bg-surface border-2 border-info rounded-xl p-5">
+        <div className="flex items-start gap-3">
+          <div className="w-10 h-10 rounded-lg bg-info-bg text-info flex items-center justify-center flex-shrink-0">
+            <FileText className="w-5 h-5" strokeWidth={1.8} />
+          </div>
+          <div className="flex-1">
+            <h2 className="text-base font-semibold text-fg leading-tight">
+              Rapport de suivi des directives
+              <span className="ml-2 text-[10.5px] uppercase tracking-wider bg-info text-white px-1.5 py-0.5 rounded">
+                Word
+              </span>
+            </h2>
+            <p className="text-xs text-fg-muted mt-1 leading-relaxed">
+              Génère un document Word (.docx) sur le modèle du rapport FOCUS : introduction, directives
+              en cours / réalisées / en attente (tableaux + pourcentages calculés automatiquement) et
+              recommandations. Le texte est pré-rempli et reste modifiable dans Word.
+            </p>
+
+            <div className="flex flex-wrap items-end gap-3 mt-4">
+              <div>
+                <label
+                  htmlFor="report-year"
+                  className="block text-[11px] uppercase tracking-wider text-fg-muted font-semibold mb-1"
+                >
+                  Période
+                </label>
+                <select
+                  id="report-year"
+                  value={reportYear}
+                  onChange={(e) => setReportYear(e.target.value)}
+                  disabled={generatingReport}
+                  className="select w-52"
+                >
+                  <option value="">Toutes les années</option>
+                  {reportYears.map((y) => (
+                    <option key={y} value={String(y)}>
+                      Année {y}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <button
+                type="button"
+                onClick={() => void handleGenerateReport()}
+                disabled={generatingReport}
+                className={cn('btn btn-primary', generatingReport && 'opacity-70')}
+              >
+                <Download className="w-4 h-4" />
+                {generatingReport ? 'Génération…' : 'Générer le rapport'}
+              </button>
+            </div>
+          </div>
+        </div>
       </div>
 
       <div className="mt-6 bg-primary-50 border-l-4 border-primary px-4 py-3 text-sm text-fg-2 rounded-r">
