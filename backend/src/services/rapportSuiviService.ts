@@ -248,17 +248,18 @@ function buildTable(rows: RapportRow[]): Table {
         ]
       : rows.map(
           (r) =>
+            // Largeurs tirées de COLUMNS pour rester synchronisées avec l'en-tête.
             new TableRow({
               children: [
-                dataCell(r.dateRencontreFr ?? '—', 11, { align: AlignmentType.CENTER }),
+                dataCell(r.dateRencontreFr ?? '—', COLUMNS[0].width, { align: AlignmentType.CENTER }),
                 dataCell(
                   TYPE_RENCONTRE_LABEL[r.typeRencontre ?? ''] ?? r.typeRencontre ?? '—',
-                  15,
+                  COLUMNS[1].width,
                 ),
-                dataCell(r.texteDirective, 42, { align: AlignmentType.LEFT }),
-                dataCell(r.responsableCode ?? '—', 12, { align: AlignmentType.CENTER }),
-                dataCell(r.echeanceFr ?? '—', 10, { align: AlignmentType.CENTER }),
-                dataCell(ETAT_LABEL[r.etat] ?? r.etat, 10, {
+                dataCell(r.texteDirective, COLUMNS[2].width, { align: AlignmentType.LEFT }),
+                dataCell(r.responsableCode ?? '—', COLUMNS[3].width, { align: AlignmentType.CENTER }),
+                dataCell(r.echeanceFr ?? '—', COLUMNS[4].width, { align: AlignmentType.CENTER }),
+                dataCell(ETAT_LABEL[r.etat] ?? r.etat, COLUMNS[5].width, {
                   fill: ETAT_FILL[r.etat],
                   bold: true,
                   align: AlignmentType.CENTER,
